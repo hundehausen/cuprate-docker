@@ -133,13 +133,15 @@ jobs:
         run: echo "date=$(date -u +"%Y-%m-%dT%H:%M:%SZ")" >> $GITHUB_OUTPUT
 
       # The cargo cache mounts in the Dockerfile are not carried by the layer
-      # caches below, so they are restored and saved explicitly, per arch.
+      # caches below, so they are restored and saved explicitly, per arch. The
+      # key is per run so each build saves what it compiled: an input-based key
+      # can be pinned by an empty first save (when the layer cache serves the
+      # build) and then never refreshed.
       - name: Restore cargo cache
-        id: cargo-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: cargo-cache
-          key: cargo-${{ matrix.suffix }}-${{ hashFiles('Dockerfile') }}-${{ needs.check-upstream-tag.outputs.cuprate_commit }}
+          key: cargo-${{ matrix.suffix }}-${{ github.run_id }}
           restore-keys: |
             cargo-${{ matrix.suffix }}-
 
@@ -154,7 +156,6 @@ jobs:
               "cargo-cache/target": "/usr/src/cuprate/target"
             }
           utility-image: ghcr.io/containerd/busybox@sha256:52f73a0a43a16cf37cd0720c90887ce972fe60ee06a687ee71fb93a7ca601df7
-          skip-extraction: ${{ steps.cargo-cache.outputs.cache-hit }}
 
       - name: Build and push Docker image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
