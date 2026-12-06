@@ -20,13 +20,21 @@ ARG FEATURES=jemalloc
 # Clone the Cuprate repository
 WORKDIR /usr/src
 
-RUN git clone https://github.com/Cuprate/cuprate.git && \
-    cd cuprate && \
+# Shallow fetch of just the ref being built (~4 MB) instead of a full clone plus
+# `git fetch --all --tags`. `constants/build.rs` derives the binary's COMMIT from
+# `git show -s --format=%H`, which only needs HEAD, so a depth-1 checkout of the
+# tag yields the same commit hash as a full clone. `--detach` keeps HEAD on the
+# fetched commit, as checking out a tag would.
+RUN git init -q /usr/src/cuprate && \
+    git -C /usr/src/cuprate remote add origin https://github.com/Cuprate/cuprate.git && \
     if [ "$CUPRATE_TAG" != "main" ]; then \
-        git fetch --all --tags && \
-        git checkout ${CUPRATE_TAG} && \
-        test "$(git rev-parse HEAD)" = "${CUPRATE_COMMIT_HASH}" || \
-            { echo "error: ${CUPRATE_TAG} resolves to $(git rev-parse HEAD), expected ${CUPRATE_COMMIT_HASH}" >&2; exit 1; }; \
+        git -C /usr/src/cuprate fetch --depth 1 origin "refs/tags/${CUPRATE_TAG}" && \
+        git -C /usr/src/cuprate checkout --detach FETCH_HEAD && \
+        { test "$(git -C /usr/src/cuprate rev-parse HEAD)" = "${CUPRATE_COMMIT_HASH}" || \
+            { echo "error: ${CUPRATE_TAG} resolves to $(git -C /usr/src/cuprate rev-parse HEAD), expected ${CUPRATE_COMMIT_HASH}" >&2; exit 1; }; }; \
+    else \
+        git -C /usr/src/cuprate fetch --depth 1 origin HEAD && \
+        git -C /usr/src/cuprate checkout --detach FETCH_HEAD; \
     fi
 WORKDIR /usr/src/cuprate
 
