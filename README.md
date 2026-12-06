@@ -148,7 +148,7 @@ The container runs as a non-root user (`cuprate`, uid 1000 — the same uid as m
 | `pids_limit: 512` | bounds processes/threads as a backstop against fork/connection storms |
 | `memswap_limit: 4G` (equal to the memory limit) | a memory-pressure attack cannot spill the node's working set into host swap (Docker would otherwise allow 2x the memory limit) |
 
-The image itself is hardened too: the runtime stage strips the setuid/setgid bits from Debian's helper binaries (`mount`, `su`, `passwd`, ...) and runs with the distroless-like principle of only `cuprated` + `wget` (healthcheck) + CA certificates.
+The image itself is hardened too: the runtime stage strips the setuid/setgid bits from Debian's helper binaries (`mount`, `su`, `passwd`, ...) and ships only `cuprated` + CA certificates — the healthcheck uses bash's `/dev/tcp` rather than an HTTP client, so no `wget`/`curl` (and none of their TLS dependency chain) is in the image. The shipped binary is stripped of DWARF debug info, and both base images are pinned by digest.
 
 These limits apply to the Compose deployment. A bare `docker run` (as in [Quick Start](#quick-start)) only gets what you pass on the command line, so prefer `docker compose up -d` for anything facing a network.
 

@@ -1,5 +1,5 @@
-# Build stage
-FROM rust:1.100-slim-trixie AS builder
+# Build stage — pinned by digest; Dependabot proposes digest bumps.
+FROM rust:1.100-slim-trixie@sha256:391b75c3f92c9be38199a8c5b93a4e05394f1b33e288aac99f327706f918a578 AS builder
 
 # Install build dependencies
 RUN apt-get update && \
@@ -37,8 +37,13 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     cargo build --release --locked --bin cuprated --features "$FEATURES" && \
     cp target/release/cuprated /usr/local/bin/cuprated
 
-# Runtime stage
-FROM debian:trixie-slim
+# Drop DWARF debug info (~9 MB). --strip-debug, not --strip-unneeded: cuprate
+# sets `strip = "none"` to keep panic stack traces, so backtraces keep function
+# names. --strip-unneeded saves 0.65 MB more compressed, without the names.
+RUN strip --strip-debug /usr/local/bin/cuprated
+
+# Runtime stage — pinned by digest, as above.
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 
 # OCI image labels
 ARG BUILD_DATE
@@ -53,9 +58,11 @@ LABEL org.opencontainers.image.title="cuprate-docker" \
       org.opencontainers.image.revision="${VCS_REF}" \
       org.opencontainers.image.version="${VERSION}"
 
-# Install runtime dependencies and apply latest security patches
+# Install runtime dependencies and apply latest security patches. No wget: the
+# healthcheck uses bash's /dev/tcp, and wget would pull in ~12 MB of TLS
+# libraries for a single GET.
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends ca-certificates wget && \
+    apt-get install -y --no-install-recommends ca-certificates && \
     rm -rf /var/lib/apt/lists/*
 
 # Defense-in-depth: Debian's base image ships setuid-root helpers (mount(8),
@@ -88,9 +95,9 @@ USER cuprate
 WORKDIR /home/cuprate
 ENV HOME=/home/cuprate
 
-# Healthcheck via restricted RPC
+# Healthcheck via restricted RPC, using bash's /dev/tcp instead of wget.
 HEALTHCHECK --interval=60s --timeout=10s --start-period=120s --retries=3 \
-  CMD wget -q -O- http://localhost:18089/get_height || exit 1
+  CMD bash -c 'exec 3<>/dev/tcp/127.0.0.1/18089 && printf "GET /get_height HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n" >&3 && read -r -t 5 status <&3 && { case "$status" in "HTTP/1.1 200"*|"HTTP/1.0 200"*) exit 0 ;; *) exit 1 ;; esac; }'
 
 # Expose P2P ports (mainnet, testnet, stagenet)
 EXPOSE 18080/tcp 28080/tcp 38080/tcp
