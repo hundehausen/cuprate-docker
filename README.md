@@ -103,6 +103,8 @@ cp docker-compose.override.yml.example docker-compose.override.yml
 docker compose up -d
 ```
 
+**Regtest must run offline on this version.** FakeChain ships no built-in seed nodes, and cuprated 0.1.0-preview offers no way to add them: there is no `--seed-node` flag, and a `seed_nodes` key in the config is rejected as an unknown field (`Failed to parse config file`). Starting regtest online therefore panics at startup — `No seed nodes available to get peers from` — and the container exits. Use `--regtest --offline`, as in the override example, or set `offline = true` in `config/Cuprated.toml`. Testnet and stagenet have built-in seeds and run normally.
+
 ### Data Persistence
 
 | Volume/Mount | Container Path | Description |
@@ -119,6 +121,7 @@ The image also ships a copy of the default config at `/home/cuprate/.config/cupr
 | Mainnet | 18080 | 18089 |
 | Testnet | 28080 | 28089 |
 | Stagenet | 38080 | 38089 |
+| FakeChain / regtest | 18080 | 18089 |
 
 Only mainnet ports are mapped by default. See `docker-compose.override.yml.example` for testnet/stagenet.
 
@@ -162,8 +165,7 @@ These limits apply to the Compose deployment. A bare `docker run` (as in [Quick 
 | `--regtest` | Regtest mode (equivalent to `--network=fakechain`) |
 | `--offline` | Do not connect to or listen for peers |
 | `--outbound-connections <N>` | Outbound clear-net connections to maintain |
-| `--seed-node <IP:PORT>` | Extra seed node (repeatable; useful for regtest) |
-| `--fixed-difficulty <N>` | Force difficulty cache value (regtest only) |
+| `--fixed-difficulty <N>` | Force difficulty cache value (only intended for regtest) |
 | `--config-file <PATH>` | Specify a custom config file path |
 | `--dry-run` | Validate configuration and exit without starting the node |
 | `--generate-config` | Print the full default config file to stdout |

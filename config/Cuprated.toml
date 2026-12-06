@@ -148,15 +148,10 @@ listen_on_v6 = "::"
 ## Valid values | "Tor", "socks5://ip:port", "socks5://user:pass@ip:port"
 ## Examples     | "Tor", "socks5://127.0.0.1:9050"
 #proxy = ""
-## Extra seed nodes to connect to on startup, in addition to the
-## network's built-in seeds. Given as "ip:port" socket addresses.
-##
-## FakeChain/regtest ships no built-in seeds, so a private or isolated
-## network relies entirely on this list to bootstrap.
-##
-## Type     | Array of socket addresses
-## Examples | "1.2.3.4:18080", "5.6.7.8:18080"
-#seed_nodes = []
+## Extra seed nodes cannot be configured on cuprated 0.1.0-preview: there is
+## no `--seed-node` flag and a `seed_nodes` key is rejected as an unknown field.
+## Regtest therefore needs `--offline` (or `offline = true`), or it panics at
+## startup with "No seed nodes available to get peers from".
 ## The number of outbound connections to make and try keep.
 ##
 ## It's recommended to keep this value above 12.

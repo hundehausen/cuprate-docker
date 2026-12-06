@@ -32,5 +32,7 @@ services:
     ## Uncomment for offline mode (no P2P)
     # command: ["--config-file", "/home/cuprate/.config/cuprate/Cuprated.toml", "--offline"]
 
-    ## Uncomment for regtest / FakeChain
-    # command: ["--config-file", "/home/cuprate/.config/cuprate/Cuprated.toml", "--regtest", "--seed-node", "172.18.0.2:18080"]
+    ## Uncomment for regtest / FakeChain. FakeChain has no built-in seeds and
+    ## cuprated 0.1.0-preview cannot add any, so it must run offline; online it
+    ## panics at startup and the container exits. Uses mainnet's ports.
+    # command: ["--config-file", "/home/cuprate/.config/cuprate/Cuprated.toml", "--regtest", "--offline"]
