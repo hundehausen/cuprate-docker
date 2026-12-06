@@ -26,7 +26,36 @@ jobs:
           persist-credentials: false
 
       - name: Set up Docker Buildx
+        id: buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Read pinned Cuprate commit
+        id: pin
+        run: echo "commit=$(awk -F= '/^ARG CUPRATE_COMMIT_HASH=/{print $2; exit}' Dockerfile)" >> "$GITHUB_OUTPUT"
+
+      # Same key as the amd64 publish job, so a PR that does not touch the
+      # Dockerfile reuses the cache that job already saved.
+      - name: Restore cargo cache
+        id: cargo-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: cargo-cache
+          key: cargo-amd64-${{ hashFiles('Dockerfile') }}-${{ steps.pin.outputs.commit }}
+          restore-keys: |
+            cargo-amd64-
+
+      - name: Seed cargo cache into the build
+        uses: reproducible-containers/buildkit-cache-dance@5422eac04292c961a382e0f584ea0f03ad9da723 # v3.4.0
+        with:
+          builder: ${{ steps.buildx.outputs.name }}
+          cache-map: |
+            {
+              "cargo-cache/registry": "/usr/local/cargo/registry",
+              "cargo-cache/git": "/usr/local/cargo/git",
+              "cargo-cache/target": "/usr/src/cuprate/target"
+            }
+          utility-image: ghcr.io/containerd/busybox@sha256:52f73a0a43a16cf37cd0720c90887ce972fe60ee06a687ee71fb93a7ca601df7
+          skip-extraction: ${{ steps.cargo-cache.outputs.cache-hit }}
 
       - name: Build Docker image (amd64 only, no push)
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
