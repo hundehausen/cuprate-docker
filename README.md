@@ -27,7 +27,7 @@ Compatible with **cuprated 0.1.0-preview (Kesterite)** — initial wallet RPC su
 - Builds pinned to the exact upstream commit — a moved or force-pushed tag fails the build instead of changing what ships
 - CI smoke-tests every image (binary commit + healthcheck) before it is tagged `latest`
 - Built with `jemalloc` (same default as upstream Docker)
-- Healthcheck via restricted RPC endpoint
+- Healthcheck that follows your configuration — it resolves the RPC endpoint from the daemon's args and config file (network, `rpc.restricted`/`rpc.unrestricted` address and port) instead of assuming port 18089
 - Resource limits (4 GB memory limit in Docker Compose) and log rotation pre-configured
 - Hardened Docker Compose runtime by default: read-only root filesystem, all Linux capabilities dropped, `no-new-privileges`, read-only config mount, bounded process/swap limits (see [Security hardening](#security-hardening))
 - Mainnet, testnet, stagenet, and FakeChain/regtest support
@@ -241,8 +241,10 @@ docker compose logs -f
 
 ### Healthcheck Failing
 
-The healthcheck queries the restricted RPC at `http://localhost:18089/get_height`. If it fails:
+The healthcheck probes `/get_height` on the RPC server the node actually serves. It reads `--config-file`, `--network` and `--regtest` from the running daemon's command line, then resolves the endpoint from the config: `rpc.restricted` if `rpc.restricted.enable = true`, otherwise `rpc.unrestricted`. Default ports follow the network (18089/28089/38089 restricted, 18081/28081/38081 unrestricted; FakeChain/regtest uses mainnet's). A wildcard bind address (`0.0.0.0`, `::`) is probed on the matching loopback address; any other address is used as configured. If it fails:
 
-1. Ensure `rpc.restricted.enable = true` in `config/Cuprated.toml` (this image enables it by default)
+1. Ensure at least one RPC server is enabled in `config/Cuprated.toml` — `rpc.restricted.enable` (this image enables it by default) or `rpc.unrestricted.enable`. With both `false` the container is reported unhealthy because there is nothing to probe.
 2. The node has a 120-second start period before healthchecks begin
 3. Check if the node is still syncing — RPC may not respond until initial startup completes
+
+`docker inspect --format '{{range .State.Health.Log}}{{.Output}}{{end}}' cuprate-node` shows why the last check failed; the message names the endpoint it tried (e.g. `cannot connect to restricted RPC at 127.0.0.1:28089`).

@@ -12,6 +12,7 @@ on:
       - main
     paths:
       - 'Dockerfile'
+      - 'healthcheck.sh'
       - 'docker-compose.yml'
       - 'config/Cuprated.toml'
       - '.github/workflows/docker-build.yml'

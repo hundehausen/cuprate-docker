@@ -86,6 +86,9 @@ RUN mkdir -p /home/cuprate/.local/share/cuprate \
 # Copy the binary from the builder stage
 COPY --from=builder /usr/local/bin/cuprated /usr/local/bin/
 
+# Healthcheck script: resolves the RPC endpoint from the daemon's argv and config.
+COPY --chmod=0755 healthcheck.sh /usr/local/bin/healthcheck.sh
+
 # Ship a default config so the image works standalone (e.g. CI smoke tests).
 # A bind-mounted ./config (as in docker-compose.yml) shadows this path and wins.
 COPY --chown=cuprate:cuprate config/Cuprated.toml /home/cuprate/.config/cuprate/Cuprated.toml
@@ -95,9 +98,9 @@ USER cuprate
 WORKDIR /home/cuprate
 ENV HOME=/home/cuprate
 
-# Healthcheck via restricted RPC, using bash's /dev/tcp instead of wget.
+# Probes the RPC endpoint the node actually serves; see healthcheck.sh.
 HEALTHCHECK --interval=60s --timeout=10s --start-period=120s --retries=3 \
-  CMD bash -c 'exec 3<>/dev/tcp/127.0.0.1/18089 && printf "GET /get_height HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n" >&3 && read -r -t 5 status <&3 && { case "$status" in "HTTP/1.1 200"*|"HTTP/1.0 200"*) exit 0 ;; *) exit 1 ;; esac; }'
+  CMD /usr/local/bin/healthcheck.sh
 
 # Expose P2P ports (mainnet, testnet, stagenet)
 EXPOSE 18080/tcp 28080/tcp 38080/tcp
